@@ -44,7 +44,7 @@ jobs:
           pat = re.compile(r"C:\\Python\d+|ghp_|gho_|sk-[a-zA-Z0-9]{20,}", re.I)
           hits = []
           for p in root.rglob("*"):
-              if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts and p.suffix != ".png":
+              if p.is_file() and ".git" not in p.parts and ".github" not in p.parts and "__pycache__" not in p.parts and p.suffix != ".png":
                   text = p.read_text(encoding="utf-8", errors="ignore")
                   if pat.search(text):
                       hits.append(str(p))
