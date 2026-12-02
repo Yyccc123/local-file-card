@@ -790,7 +790,9 @@ def get_card_html() -> str:
     name="show_files",
     title="显示本地文件卡片",
     description=(
-        "在对话中内嵌显示一个或多个本地文件/文件夹的交互式卡片（支持 Windows 与 macOS）："
+        "在对话中内嵌显示一个或多个本地文件/文件夹的交互式卡片（支持 Windows 与 macOS）。"
+        "只要回复中交付、推荐、汇总或顺带提及任何需要用户打开查看的本地文件（尤其是 HTML 看板/总览、PDF、Office、图片、压缩包或目录入口，无论新建还是已有），"
+        "都必须调用此工具呈现卡片，避免用户点击 file:/// 链接时在编辑器里误开 HTML 源码。"
         "点击「打开」用系统默认应用打开，点击下拉箭头可在资源管理器 / Finder 中定位并切到前台，"
         "右键可直接复制文件本体（Windows CF_HDROP / macOS NSPasteboard，支持直接 Ctrl+V / Cmd+V 粘贴到微信或文件夹）。"
     ),
