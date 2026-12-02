@@ -1,49 +1,55 @@
-# Local File Card (`local-file-card`)
+# 本地文件卡片（Local File Card）
 
-An interactive **MCP App** plugin for Antigravity on Windows that renders inline local file & folder cards directly inside the chat conversation.
+一款运行在 Windows 上的 Antigravity **MCP App** 插件：在对话中直接内嵌交互式本地文件 / 文件夹卡片，支持一键默认打开、资源管理器前台定位以及直接复制文件本体（`Ctrl+V` 粘贴到微信/企业微信/文件夹）。
 
-## Features
+![Local File Card 交互示意图](assets/preview.png)
 
-- **Inline Interactive File Cards**: Displays file icon, name, size / item count, and directory path directly in chat.
-- **One-Click Default Open**: Click **「打开」** to open files with the Windows default application, or open folders directly in File Explorer (automatically brought to the foreground).
-- **Reveal in Explorer (Foreground Focus)**: Click the dropdown arrow **「▾」 →「在文件夹中打开」** to open the parent folder, select the target file via `SHOpenFolderAndSelectItems`, and **automatically switch File Explorer to the foreground** (solving the Windows background taskbar-flash issue).
-- **Direct File Clipboard Copy (`CF_HDROP`)**: Right-click any card — or click **「复制全部文件」** for multi-file cards — to copy the actual file objects to the Windows clipboard, ready to `Ctrl+V` paste directly into WeChat, WeCom, Slack, or File Explorer.
-- **Copy Absolute Path**: Quickly copy the full Windows path text from the card menu.
+## 核心功能
 
-## Requirements
+- **对话内嵌文件卡片**：直观展示文件类型图标、文件名、文件大小 / 文件夹项数与所在目录路径。
+- **一键默认打开**：点击 **「打开」** 用系统默认应用打开文件；点击文件夹卡片的「打开」时，自动打开目录并将资源管理器切换至前台。
+- **在文件夹中打开（自动切到前台）**：点击右侧下拉箭头 **「▾」→「在文件夹中打开」**，通过 `SHOpenFolderAndSelectItems` 打开所在目录并精准选中目标文件，同时强制将资源管理器窗口拉到前台显示（彻底解决 Windows 下只在任务栏橙色闪烁、不切换界面的问题，兼容 Windows 11 多标签页与「桌面 / 下载 / 文档」等本地化目录）。
+- **直接复制文件本体（`CF_HDROP`）**：右键卡片或点击多文件顶栏 **「复制全部文件」**，直接把文件本体写入 Windows 剪贴板，支持直接 `Ctrl+V` 粘贴发送到微信、企业微信、钉钉或粘贴到任意文件夹。
+- **复制绝对路径**：在下拉或右键菜单中一键复制完整 Windows 路径文本。
+
+## 运行环境
 
 - Windows 10 / 11
-- Python 3.10+ (available in `PATH` as `python`)
-- `mcp` Python package (`pip install -r requirements.txt`)
+- Python 3.10+（已加入系统 `PATH`，终端可直接运行 `python`）
+- Python `mcp` 依赖包（`pip install -r requirements.txt`）
 
-## Installation (Antigravity Plugin)
+## 安装与启用
 
-1. Install the Python dependency:
+1. 安装 Python 依赖：
    ```powershell
    pip install -r requirements.txt
    ```
-2. Copy or clone this repository into your Antigravity plugins directory:
+2. 克隆本仓库到 Antigravity 插件目录：
    ```powershell
    git clone https://github.com/Yyccc123/local-file-card.git "$env:USERPROFILE\.gemini\config\plugins\local-file-card"
    ```
-3. Reload / restart Antigravity and ensure the **本地文件卡片 (`local-file-card`)** plugin is enabled.
+3. 在 Antigravity 的 Plugins Manager 中重新加载或重启 Antigravity，确认 **本地文件卡片（`local-file-card`）** 已启用即可。
 
-> If `python` is not in your system `PATH`, update `"command"` in `mcp_config.json` to your full `python.exe` path.
+> 如果本机 `python` 不在系统 `PATH` 中，可将 `mcp_config.json` 中的 `"command": "python"` 修改为你的 `python.exe` 绝对路径。
 
-## Structure
+## 目录结构
 
-- `plugin.json` — Antigravity plugin manifest
-- `mcp_config.json` — MCP server launch configuration
-- `server.py` — FastMCP stdio server & Win32 clipboard / Explorer foreground activation helpers
-- `ui/card.html` — Bundled MCP App inline card UI
-- `rules/AGENTS.md` — Agent delivery rule for preferring file cards on Windows
-- `assets/logo.svg` — Plugin icon
+| 文件 / 目录 | 说明 |
+| --- | --- |
+| `plugin.json` | Antigravity 插件清单与快捷提示词 |
+| `mcp_config.json` | MCP Server 启动配置 |
+| `server.py` | FastMCP stdio 服务端、Win32 `CF_HDROP` 剪贴板与资源管理器前台激活逻辑 |
+| `ui/card.html` | 打包好的 MCP App 内嵌卡片前端 UI |
+| `rules/AGENTS.md` | Agent 交付规则（Windows 上交付本地文件时优先调用卡片） |
+| `assets/logo.svg` | 插件图标 |
+| `assets/preview.png` | 卡片交互效果示意图 |
 
-## Changelog
+## 更新日志
 
 ### v1.1.0
-- Fixed File Explorer staying in the background / flashing in the taskbar when clicking **「在文件夹中打开」** or opening a folder; Explorer is now restored and switched directly to the foreground.
-- Switched `mcp_config.json` to use `python` from `PATH` for portability.
+- 修复点击 **「在文件夹中打开」** 或打开文件夹时资源管理器停留在后台、仅任务栏闪烁的问题，现会自动恢复并切换至前台。
+- 将 `mcp_config.json` 改为通用 `python` 启动命令，移除本机硬编码路径与示例敏感信息。
+- 补充中文 `README.md` 与交互示意图。
 
 ### v1.0.0
-- Initial release with `show_files`, default open, Explorer reveal, `CF_HDROP` single/batch file copy, and path copy.
+- 初始版本，支持 `show_files` 卡片渲染、默认打开、资源管理器定位、单文件/批量 `CF_HDROP` 复制与路径复制。
