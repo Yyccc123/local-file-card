@@ -1,0 +1,54 @@
+name: Cross-Platform CI & Security Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly compatibility check (Monday 02:00 UTC / 10:00 Asia/Shanghai)
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        python-version: ["3.12"]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run unit & security tests
+        run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: Sensitive info & security pattern check
+        shell: python
+        run: |
+          import pathlib, re, sys
+
+          root = pathlib.Path(".")
+          pat = re.compile(r"C:\\Python\d+|ghp_|gho_|sk-[a-zA-Z0-9]{20,}", re.I)
+          hits = []
+          for p in root.rglob("*"):
+              if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts and p.suffix != ".png":
+                  text = p.read_text(encoding="utf-8", errors="ignore")
+                  if pat.search(text):
+                      hits.append(str(p))
+          if hits:
+              print("Sensitive pattern detected in:", hits)
+              sys.exit(1)
+          print("Security scan clean.")
