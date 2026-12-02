@@ -14,6 +14,14 @@ sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
 
 
+def _is_error(res: object) -> bool:
+    return bool(getattr(res, "is_error", getattr(res, "isError", False)))
+
+
+def _structured(res: object) -> dict:
+    return getattr(res, "structured_content", getattr(res, "structuredContent", {})) or {}
+
+
 class LocalFileCardTests(unittest.TestCase):
     def test_manifests_are_valid_json(self) -> None:
         plugin = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
@@ -36,8 +44,8 @@ class LocalFileCardTests(unittest.TestCase):
             sample = Path(tmp) / "report.pdf"
             sample.write_bytes(b"%PDF-1.4 sample")
             res = server.show_files([str(sample)], title="交付测试")
-            self.assertFalse(res.isError)
-            files = res.structuredContent["files"]
+            self.assertFalse(_is_error(res))
+            files = _structured(res)["files"]
             self.assertEqual(len(files), 1)
             self.assertTrue(files[0]["exists"])
             self.assertEqual(files[0]["ext"], "pdf")
@@ -64,8 +72,8 @@ class LocalFileCardTests(unittest.TestCase):
                 target = Path(tmp) / name
                 target.write_text("echo test", encoding="utf-8")
                 res = server.open_default(str(target))
-                self.assertTrue(res.isError, f"{name} should be blocked from open_default")
-                self.assertIn("禁止直接执行", res.structuredContent["error"])
+                self.assertTrue(_is_error(res), f"{name} should be blocked from open_default")
+                self.assertIn("禁止直接执行", _structured(res)["error"])
 
     def test_allowed_roots_enforced(self) -> None:
         with tempfile.TemporaryDirectory() as allowed_dir, tempfile.TemporaryDirectory() as other_dir:
@@ -82,8 +90,8 @@ class LocalFileCardTests(unittest.TestCase):
         many = [f"file_{i}.pdf" for i in range(server.MAX_BATCH_FILES + 1)]
         res_show = server.show_files(many)
         res_copy = server.copy_files(many)
-        self.assertTrue(res_show.isError)
-        self.assertTrue(res_copy.isError)
+        self.assertTrue(_is_error(res_show))
+        self.assertTrue(_is_error(res_copy))
 
     def test_macos_dispatch_uses_safe_argv(self) -> None:
         with mock.patch.object(server.subprocess, "run") as m_run:
