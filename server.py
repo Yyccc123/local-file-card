@@ -12,7 +12,11 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from mcp import types
-from mcp.server.fastmcp import FastMCP
+
+try:
+    from mcp.server.mcpserver import MCPServer as _MCPServer
+except ImportError:
+    from mcp.server.fastmcp import FastMCP as _MCPServer
 
 APP_URI = "ui://local-file-card/card.html"
 PLUGIN_ROOT = Path(__file__).resolve().parent
@@ -74,7 +78,7 @@ _BLOCKED_OPEN_EXTS: frozenset[str] = frozenset(
 
 _URI_SCHEME_RE = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 
-mcp = FastMCP("local-file-card")
+mcp = _MCPServer("local-file-card")
 
 
 class SecurityError(ValueError):
