@@ -18,9 +18,18 @@ class LocalFileCardTests(unittest.TestCase):
     def test_manifests_are_valid_json(self) -> None:
         plugin = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         mcp_cfg = json.loads((ROOT / "mcp_config.json").read_text(encoding="utf-8"))
+        claude_plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        claude_mcp = json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin["name"], "local-file-card")
+        self.assertEqual(claude_plugin["name"], "local-file-card")
+        self.assertEqual(plugin["version"], claude_plugin["version"])
         self.assertIn("files", mcp_cfg["mcpServers"])
+        self.assertIn("local-file-card", claude_mcp["mcpServers"])
         self.assertTrue((ROOT / "ui" / "card.html").is_file())
+        for cfg_file in (ROOT / "configs").glob("*.json"):
+            data = json.loads(cfg_file.read_text(encoding="utf-8"))
+            self.assertTrue("mcpServers" in data or "servers" in data, f"Invalid MCP config: {cfg_file.name}")
+        self.assertTrue((ROOT / "configs" / "codex_config.toml").is_file())
 
     def test_show_files_with_existing_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

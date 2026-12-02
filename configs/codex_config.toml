@@ -1,0 +1,6 @@
+# Add to ~/.codex/config.toml (replace with your local path to server.py)
+# On macOS, change "python" to "python3" if needed.
+
+[mcp_servers.local-file-card]
+command = "python"
+args = ["-X", "utf8", "/ABS/PATH/TO/local-file-card/server.py"]

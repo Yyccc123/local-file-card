@@ -1,0 +1,10 @@
+{
+  "name": "local-file-card",
+  "version": "1.3.0",
+  "description": "Interactive local file & folder card MCP App plugin for Windows and macOS (default open with security guard, foreground Explorer/Finder reveal, native file clipboard copy).",
+  "author": {
+    "name": "Yyccc123"
+  },
+  "repository": "https://github.com/Yyccc123/local-file-card",
+  "mcpServers": "./.mcp.json"
+}

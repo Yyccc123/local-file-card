@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "local-file-card": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-X", "utf8", "/ABS/PATH/TO/local-file-card/server.py"]
+    }
+  }
+}

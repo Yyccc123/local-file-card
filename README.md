@@ -1,8 +1,23 @@
 # 本地文件卡片（Local File Card）
 
-一款支持 **Windows 与 macOS** 的 Antigravity **MCP App** 插件：在对话中直接内嵌交互式本地文件 / 文件夹卡片，支持一键默认打开、资源管理器 / Finder 前台定位以及直接复制文件本体（`Ctrl+V` / `Cmd+V` 粘贴到微信、企业微信或文件夹）。
+一款支持 **Windows 与 macOS** 的跨客户端 **MCP App** 插件：在对话中直接内嵌交互式本地文件 / 文件夹卡片，支持一键默认打开（内置安全拦截）、资源管理器 / Finder 前台定位，以及直接复制文件本体（`Ctrl+V` / `Cmd+V` 粘贴到微信、企业微信或文件夹）。
 
 ![Local File Card 交互示意图](assets/preview.png)
+
+## 客户端支持矩阵
+
+本插件基于标准 **MCP + MCP Apps（`text/html;profile=mcp-app`）** 协议实现，一套代码可同时接入主流 AI 桌面端与编程客户端：
+
+| 客户端 | 接入方式 | 内嵌交互卡片（MCP Apps） | 说明 |
+| --- | --- | :---: | --- |
+| **Antigravity** | 原生插件（`plugin.json` + `mcp_config.json`） | 支持 | 开箱即用，含自动交付规则 `rules/AGENTS.md` |
+| **Claude Code** | 原生插件（`.claude-plugin/plugin.json` + `.mcp.json`） | GUI / 桌面端支持（CLI 为文本降级） | 可直接作为 Claude Code Plugin 加载 |
+| **Claude Desktop** | `claude_desktop_config.json` | 支持 | 原生渲染交互式文件卡片 |
+| **Cursor** | `.cursor/mcp.json` / `~/.cursor/mcp.json` | 支持 | 开发者与极客主力 IDE，原生渲染卡片 |
+| **VS Code / GitHub Copilot** | `.vscode/mcp.json` | 支持 | 原生支持 MCP Apps 卡片渲染 |
+| **OpenAI Codex（CLI / App）** | `~/.codex/config.toml` 或 `codex mcp add` | 支持（CLI 为文本降级） | 原生 `stdio` MCP 接入 |
+| **Cherry Studio / Trae / Cline / Roo Code** | 标准 `mcpServers` JSON 导入 | 取决于客户端 MCP Apps 支持度 | 国内受众最广 / 极客向 MCP 客户端，标准 JSON 一键导入 |
+| **ChatGPT（网页版 / App）** | 仅支持远程 HTTPS MCP | 暂不适用本地 `stdio` | 本地文件卡片需操作本机文件系统与剪贴板，OpenAI 生态请使用 **Codex** |
 
 ## 核心功能
 
@@ -32,32 +47,47 @@
 - Python 3.10+
 - Python `mcp` 依赖包（`pip install -r requirements.txt`）
 
-## 安装与启用
+## 安装与各客户端配置
 
-### Windows
+### 1. 安装依赖并克隆仓库
 
+**Windows（PowerShell）**：
 ```powershell
-pip install -r requirements.txt
 git clone https://github.com/Yyccc123/local-file-card.git "$env:USERPROFILE\.gemini\config\plugins\local-file-card"
+pip install -r "$env:USERPROFILE\.gemini\config\plugins\local-file-card\requirements.txt"
 ```
 
-### macOS
-
+**macOS（Terminal）**：
 ```bash
-python3 -m pip install -r requirements.txt
 git clone https://github.com/Yyccc123/local-file-card.git "$HOME/.gemini/config/plugins/local-file-card"
+python3 -m pip install -r "$HOME/.gemini/config/plugins/local-file-card/requirements.txt"
 ```
 
-> **macOS 启动命令提示**：若系统默认只有 `python3` 而没有 `python` 命令，请将 `mcp_config.json` 中的 `"command": "python"` 修改为 `"command": "python3"`（或填写完整 `python3` 路径）。
+> **macOS 提示**：若本机仅有 `python3` 而无 `python` 命令，请将对应配置中的 `"command": "python"` 改为 `"python3"`。
 
-完成后在 Antigravity 的 Plugins Manager 中重新加载或重启 Antigravity，确认 **本地文件卡片（`local-file-card`）** 已启用即可。
+### 2. 各客户端快速接入
+
+- **Antigravity**：克隆到 `~/.gemini/config/plugins/local-file-card` 后，在 Plugins Manager 中启用/重载即可。
+- **Claude Code（原生插件）**：仓库根目录已内置 `.claude-plugin/plugin.json` 与 `.mcp.json`，直接将该目录作为 Claude Code 插件加载，或运行：
+  ```bash
+  claude mcp add local-file-card -- python -X utf8 /ABS/PATH/TO/local-file-card/server.py
+  ```
+- **Claude Desktop**：参考 [configs/claude_desktop_config.json](configs/claude_desktop_config.json) 合并到你的 `claude_desktop_config.json`。
+- **OpenAI Codex（CLI / App）**：参考 [configs/codex_config.toml](configs/codex_config.toml) 加入 `~/.codex/config.toml`，或运行：
+  ```bash
+  codex mcp add local-file-card -- python -X utf8 /ABS/PATH/TO/local-file-card/server.py
+  ```
+- **Cursor**：参考 [configs/cursor_mcp.json](configs/cursor_mcp.json) 合并到 `~/.cursor/mcp.json`。
+- **VS Code / GitHub Copilot**：参考 [configs/vscode_mcp.json](configs/vscode_mcp.json) 合并到工作区 `.vscode/mcp.json`。
+- **Cherry Studio / Trae / Cline / Roo Code**：直接复制 [configs/cursor_mcp.json](configs/cursor_mcp.json) 中的标准 `mcpServers` JSON 导入，将 `/ABS/PATH/TO/local-file-card/server.py` 替换为本机实际路径即可。
 
 ## 目录结构
 
 | 文件 / 目录 | 说明 |
 | --- | --- |
-| `plugin.json` | Antigravity 插件清单与快捷提示词 |
-| `mcp_config.json` | MCP Server 启动配置 |
+| `plugin.json` / `mcp_config.json` | Antigravity 原生插件清单与启动配置 |
+| `.claude-plugin/plugin.json` / `.mcp.json` | Claude Code 原生插件清单与启动配置 |
+| `configs/` | Claude Desktop、Codex、Cursor、VS Code、Cherry Studio 等客户端配置模板 |
 | `server.py` | FastMCP stdio 服务端、Windows/macOS 跨平台实现与安全防护 |
 | `ui/card.html` | 打包好的 MCP App 内嵌卡片前端 UI |
 | `rules/AGENTS.md` | Agent 交付规则 |
@@ -67,10 +97,15 @@ git clone https://github.com/Yyccc123/local-file-card.git "$HOME/.gemini/config/
 
 ## 版本维护与兼容性
 
-- 仓库已启用 **GitHub Actions 双平台 CI**（`windows-latest` + `macos-latest`），每次提交及每周定时自动验证 Python `mcp` 依赖与安全测试用例。
-- 随 Antigravity 版本及 MCP App 规范迭代持续同步更新。
+- 仓库已启用 **GitHub Actions 双平台 CI**（`windows-latest` + `macos-latest`），每次提交及每周定时自动验证 Python `mcp` 依赖、多客户端配置格式与安全测试用例。
+- 随 Antigravity、Claude Code、Codex 及 MCP Apps 规范演进持续同步维护。
 
 ## 更新日志
+
+### v1.3.0
+- 新增 **Claude Code 原生插件支持**（`.claude-plugin/plugin.json` + `.mcp.json`）。
+- 新增 **OpenAI Codex**、**Claude Desktop**、**Cursor**、**VS Code / GitHub Copilot** 以及 **Cherry Studio / Trae / Cline** 等多客户端配置模板（`configs/`）与完整支持矩阵文档。
+- 扩展单元测试覆盖全部插件清单与配置模板校验。
 
 ### v1.2.0
 - 新增 **macOS 完整兼容**：支持 `open` 默认打开、Finder 前台定位（`open -R` + `Finder activate`）、原生 `NSPasteboard` 单/多文件本体复制以及 `pbcopy` 路径复制。
