@@ -265,11 +265,45 @@ if IS_WINDOWS:
     _ole32.CoInitialize.restype = ctypes.c_long
     _ole32.CoUninitialize.argtypes = []
     _ole32.CoUninitialize.restype = None
+    _ole32.OleInitialize.argtypes = [ctypes.c_void_p]
+    _ole32.OleInitialize.restype = ctypes.c_long
+    _ole32.OleUninitialize.argtypes = []
+    _ole32.OleUninitialize.restype = None
+    _ole32.OleSetClipboard.argtypes = [ctypes.c_void_p]
+    _ole32.OleSetClipboard.restype = ctypes.c_long
+    _ole32.OleFlushClipboard.argtypes = []
+    _ole32.OleFlushClipboard.restype = ctypes.c_long
+
+    class _GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+    _IID_IDataObject = _GUID(
+        0x0000010E,
+        0x0000,
+        0x0000,
+        (ctypes.c_ubyte * 8)(0xC0, 0, 0, 0, 0, 0, 0, 0x46),
+    )
 
     _shell32.ILCreateFromPathW.argtypes = [wintypes.LPCWSTR]
     _shell32.ILCreateFromPathW.restype = ctypes.c_void_p
     _shell32.ILFree.argtypes = [ctypes.c_void_p]
     _shell32.ILFree.restype = None
+    _shell32.ILFindLastID.argtypes = [ctypes.c_void_p]
+    _shell32.ILFindLastID.restype = ctypes.c_void_p
+    _shell32.SHCreateDataObject.argtypes = [
+        ctypes.c_void_p,
+        wintypes.UINT,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.c_void_p,
+        ctypes.POINTER(_GUID),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    _shell32.SHCreateDataObject.restype = ctypes.c_long
     _shell32.SHOpenFolderAndSelectItems.argtypes = [
         ctypes.c_void_p,
         wintypes.UINT,
@@ -299,7 +333,84 @@ if IS_WINDOWS:
             time.sleep(0.025)
         raise OSError(ctypes.get_last_error(), "Could not open Windows clipboard")
 
-    def _clipboard_set_files_win(paths: list[str]) -> None:
+    def _clipboard_set_files_win_ole(paths: list[str]) -> bool:
+        """Copy files via native Shell IDataObject (identical to Explorer Ctrl+C).
+
+        Populates DataObject, Shell IDList Array, CF_HDROP, FileNameW, FileName, etc.,
+        fixing apps (e.g. WeChat right-click Paste) that require full OLE/Shell formats
+        rather than raw CF_HDROP alone.
+        """
+        hr_init = _ole32.OleInitialize(None)
+        if hr_init not in (0, 1):
+            return False
+
+        parent_pidl = None
+        item_pidls: list[int] = []
+        pdata = ctypes.c_void_p()
+        try:
+            for p in paths:
+                pidl = _shell32.ILCreateFromPathW(p)
+                if not pidl:
+                    return False
+                item_pidls.append(pidl)
+
+            parents = {str(Path(p).parent) for p in paths}
+            if len(parents) == 1:
+                parent_str = next(iter(parents))
+                parent_pidl = _shell32.ILCreateFromPathW(parent_str)
+                if not parent_pidl:
+                    return False
+                child_ptrs = [_shell32.ILFindLastID(pidl) for pidl in item_pidls]
+                arr = (ctypes.c_void_p * len(child_ptrs))(*child_ptrs)
+                hr = _shell32.SHCreateDataObject(
+                    parent_pidl,
+                    len(child_ptrs),
+                    arr,
+                    None,
+                    ctypes.byref(_IID_IDataObject),
+                    ctypes.byref(pdata),
+                )
+            else:
+                # Multiple folders: use empty Desktop PIDL as root with absolute item PIDLs
+                desktop_pidl = (ctypes.c_ubyte * 2)(0, 0)
+                arr = (ctypes.c_void_p * len(item_pidls))(*item_pidls)
+                hr = _shell32.SHCreateDataObject(
+                    ctypes.byref(desktop_pidl),
+                    len(item_pidls),
+                    arr,
+                    None,
+                    ctypes.byref(_IID_IDataObject),
+                    ctypes.byref(pdata),
+                )
+
+            if hr != 0 or not pdata.value:
+                return False
+
+            for _ in range(10):
+                hr_set = _ole32.OleSetClipboard(pdata)
+                if hr_set == 0:
+                    break
+                time.sleep(0.025)
+            else:
+                return False
+
+            hr_flush = _ole32.OleFlushClipboard()
+            return hr_flush == 0
+        finally:
+            if pdata.value:
+                vtable = ctypes.cast(
+                    ctypes.cast(pdata, ctypes.POINTER(ctypes.c_void_p))[0],
+                    ctypes.POINTER(ctypes.c_void_p),
+                )
+                release_fn = ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p)(vtable[2])
+                release_fn(pdata)
+            for pidl in item_pidls:
+                _shell32.ILFree(pidl)
+            if parent_pidl:
+                _shell32.ILFree(parent_pidl)
+            _ole32.OleUninitialize()
+
+    def _clipboard_set_files_win_hdrop(paths: list[str]) -> None:
         # DROPFILES struct: DWORD pFiles; POINT pt (LONG x, LONG y); BOOL fNC; BOOL fWide;
         header = struct.pack("<Iiiii", 20, 0, 0, 0, 1)
         body = ("\0".join(paths) + "\0\0").encode("utf-16le")
@@ -326,6 +437,11 @@ if IS_WINDOWS:
                 _kernel32.GlobalFree(hdrop)
             if heffect and not heffect_owned_by_os:
                 _kernel32.GlobalFree(heffect)
+
+    def _clipboard_set_files_win(paths: list[str]) -> None:
+        if _clipboard_set_files_win_ole(paths):
+            return
+        _clipboard_set_files_win_hdrop(paths)
 
     def _clipboard_set_text_win(text: str) -> None:
         data = (text + "\0").encode("utf-16le")

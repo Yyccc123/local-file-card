@@ -2,7 +2,7 @@
   "name": "local-file-card",
   "displayName": "本地文件卡片",
   "description": "在对话中内嵌显示本地文件与文件夹卡片（支持 Windows 与 macOS）：点击「打开」用系统默认应用打开（自动拦截高危脚本），点击下拉菜单在资源管理器 / Finder 中定位并切至前台，右键直接复制文件本体（支持直接 Ctrl+V / Cmd+V 粘贴到微信或文件夹）。",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "用文件卡片显示当前目录里最新生成的 PDF 文件",

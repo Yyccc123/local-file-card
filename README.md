@@ -102,6 +102,9 @@ python3 -m pip install -r "$HOME/.gemini/config/plugins/local-file-card/requirem
 
 ## 更新日志
 
+### v1.3.1
+- 修复 Windows 下复制到微信后 **右键「粘贴」变成纯文本 `[文件：xxx]`**（而 `Ctrl+V` 正常）的剪贴板格式兼容问题：改用 Windows 原生 Shell `SHCreateDataObject` + `OleSetClipboard` + `OleFlushClipboard`，完整写入与资源管理器 `Ctrl+C` 一致的 `DataObject`、`Shell IDList Array`、`CF_HDROP`、`FileNameW` 等全套格式（同时保留 `CF_HDROP` 回退）。
+
 ### v1.3.0
 - 新增 **Claude Code 原生插件支持**（`.claude-plugin/plugin.json` + `.mcp.json`）。
 - 新增 **OpenAI Codex**、**Claude Desktop**、**Cursor**、**VS Code / GitHub Copilot** 以及 **Cherry Studio / Trae / Cline** 等多客户端配置模板（`configs/`）与完整支持矩阵文档。
