@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 import sys
+import threading
 import time
 from typing import Any
 from urllib.parse import unquote, urlparse
@@ -282,6 +283,26 @@ if IS_WINDOWS:
             ("Data4", ctypes.c_ubyte * 8),
         ]
 
+    class _FORMATETC(ctypes.Structure):
+        _fields_ = [
+            ("cfFormat", wintypes.WORD),
+            ("ptd", ctypes.c_void_p),
+            ("dwAspect", wintypes.DWORD),
+            ("lindex", wintypes.LONG),
+            ("tymed", wintypes.DWORD),
+        ]
+
+    class _STGMEDIUM(ctypes.Structure):
+        _fields_ = [
+            ("tymed", wintypes.DWORD),
+            ("hGlobal", ctypes.c_void_p),
+            ("pUnkForRelease", ctypes.c_void_p),
+        ]
+
+    DVASPECT_CONTENT = 1
+    TYMED_HGLOBAL = 1
+    DROPEFFECT_LINK = 4
+
     _IID_IDataObject = _GUID(
         0x0000010E,
         0x0000,
@@ -333,13 +354,8 @@ if IS_WINDOWS:
             time.sleep(0.025)
         raise OSError(ctypes.get_last_error(), "Could not open Windows clipboard")
 
-    def _clipboard_set_files_win_ole(paths: list[str]) -> bool:
-        """Copy files via native Shell IDataObject (identical to Explorer Ctrl+C).
-
-        Populates DataObject, Shell IDList Array, CF_HDROP, FileNameW, FileName, etc.,
-        fixing apps (e.g. WeChat right-click Paste) that require full OLE/Shell formats
-        rather than raw CF_HDROP alone.
-        """
+    def _clipboard_set_files_win_ole_sta(paths: list[str]) -> bool:
+        """Execute Shell IDataObject clipboard copy on a clean STA thread."""
         hr_init = _ole32.OleInitialize(None)
         if hr_init not in (0, 1):
             return False
@@ -386,6 +402,28 @@ if IS_WINDOWS:
             if hr != 0 or not pdata.value:
                 return False
 
+            # Attach Preferred DropEffect (DROPEFFECT_COPY | DROPEFFECT_LINK, matching Explorer Ctrl+C)
+            # so right-click Paste menus in WeChat, Explorer, and Qt/OLE apps recognize a valid copy.
+            cf_drop_effect = _user32.RegisterClipboardFormatW("Preferred DropEffect")
+            if cf_drop_effect:
+                vtable = ctypes.cast(
+                    ctypes.cast(pdata, ctypes.POINTER(ctypes.c_void_p))[0],
+                    ctypes.POINTER(ctypes.c_void_p),
+                )
+                set_data_fn = ctypes.WINFUNCTYPE(
+                    ctypes.c_long,
+                    ctypes.c_void_p,
+                    ctypes.POINTER(_FORMATETC),
+                    ctypes.POINTER(_STGMEDIUM),
+                    wintypes.BOOL,
+                )(vtable[7])
+                heffect = _alloc_global_bytes(struct.pack("<I", DROPEFFECT_COPY | DROPEFFECT_LINK))
+                fetc = _FORMATETC(cf_drop_effect, None, DVASPECT_CONTENT, -1, TYMED_HGLOBAL)
+                stg = _STGMEDIUM(TYMED_HGLOBAL, heffect, None)
+                hr_sd = set_data_fn(pdata, ctypes.byref(fetc), ctypes.byref(stg), True)
+                if hr_sd != 0:
+                    _kernel32.GlobalFree(heffect)
+
             for _ in range(10):
                 hr_set = _ole32.OleSetClipboard(pdata)
                 if hr_set == 0:
@@ -394,8 +432,12 @@ if IS_WINDOWS:
             else:
                 return False
 
-            hr_flush = _ole32.OleFlushClipboard()
-            return hr_flush == 0
+            for _ in range(10):
+                hr_flush = _ole32.OleFlushClipboard()
+                if hr_flush == 0:
+                    return True
+                time.sleep(0.025)
+            return False
         finally:
             if pdata.value:
                 vtable = ctypes.cast(
@@ -409,6 +451,27 @@ if IS_WINDOWS:
             if parent_pidl:
                 _shell32.ILFree(parent_pidl)
             _ole32.OleUninitialize()
+
+    def _clipboard_set_files_win_ole(paths: list[str]) -> bool:
+        """Copy files via native Shell IDataObject (identical to Explorer Ctrl+C).
+
+        Runs on a dedicated fresh STA thread so OleInitialize never fails with
+        RPC_E_CHANGED_MODE when invoked from MTA/anyio worker threads. Populates
+        DataObject, Shell IDList Array, Preferred DropEffect, CF_HDROP, FileNameW,
+        FileName, etc., ensuring both Ctrl+V and right-click Paste work everywhere.
+        """
+        result = [False]
+
+        def _worker() -> None:
+            try:
+                result[0] = _clipboard_set_files_win_ole_sta(paths)
+            except Exception:
+                result[0] = False
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        t.join(timeout=5.0)
+        return result[0]
 
     def _clipboard_set_files_win_hdrop(paths: list[str]) -> None:
         # DROPFILES struct: DWORD pFiles; POINT pt (LONG x, LONG y); BOOL fNC; BOOL fWide;
